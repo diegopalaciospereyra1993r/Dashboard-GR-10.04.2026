@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Financiero — Grupo Ripley</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e1117;
+    --surface: #161b25;
+    --surface2: #1e2535;
+    --border: #2a3347;
+    --accent: #3b7cf4;
+    --accent2: #22d3a5;
+    --accent3: #f7a240;
+    --danger: #f05252;
+    --success: #22d3a5;
+    --text: #e4eaf5;
+    --text-muted: #7a8aa8;
+    --text-dim: #4a5568;
+    --header-h: 64px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    height: var(--header-h);
+    background: rgba(14,17,23,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center;
+    padding: 0 28px; gap: 32px;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    flex-shrink: 0;
+  }
+  .logo img { height: 30px; }
+  .logo-text {
+    font-size: 15px; font-weight: 700; letter-spacing: .3px;
+    color: var(--text);
+  }
+  .logo-sub { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+  nav { display: flex; gap: 4px; }
+  .tab {
+    padding: 8px 18px; border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-weight: 500; transition: all .2s;
+    color: var(--text-muted); border: none; background: transparent;
+    white-space: nowrap;
+  }
+  .tab:hover { background: var(--surface2); color: var(--text); }
+  .tab.active {
+    background: var(--accent); color: #fff;
+    box-shadow: 0 0 16px rgba(59,124,244,.35);
+  }
+  .header-right {
+    margin-left: auto; display: flex; align-items: center; gap: 12px;
+  }
+  .date-badge {
+    font-size: 12px; color: var(--text-muted);
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 5px 12px; border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── LAYOUT ── */
+  .page { display: none; padding: 28px; max-width: 1600px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-size: 11px; font-weight: 600; letter-spacing: 1.2px;
+    text-transform: uppercase; color: var(--text-muted);
+    margin-bottom: 14px; padding-left: 3px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px; margin-bottom: 28px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    position: relative; overflow: hidden;
+    transition: border-color .2s, transform .2s;
+  }
+  .kpi:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .kpi::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 2px; background: linear-gradient(90deg, var(--accent), transparent);
+  }
+  .kpi.green::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .kpi.amber::before { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .kpi.red::before { background: linear-gradient(90deg, var(--danger), transparent); }
+  .kpi-label {
+    font-size: 10px; font-weight: 600; letter-spacing: .8px;
+    text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;
+  }
+  .kpi-value {
+    font-size: 26px; font-weight: 700;
+    font-family: 'DM Mono', monospace; line-height: 1.1;
+    color: var(--text);
+  }
+  .kpi-value .unit { font-size: 13px; font-weight: 400; color: var(--text-muted); }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .kpi-arrow { position: absolute; top: 16px; right: 16px; font-size: 18px; }
+  .kpi-arrow.up { color: var(--success); }
+  .kpi-arrow.down { color: var(--danger); }
+
+  /* ── TABLES ── */
+  .table-section { margin-bottom: 28px; }
+  .table-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .table-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+  }
+  .table-box-header {
+    padding: 12px 16px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px; font-weight: 600; letter-spacing: .8px;
+    text-transform: uppercase; color: var(--accent);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    padding: 9px 14px; text-align: left;
+    font-size: 10px; font-weight: 600; letter-spacing: .6px;
+    text-transform: uppercase; color: var(--text-muted);
+    background: var(--surface2); border-bottom: 1px solid var(--border);
+  }
+  th:not(:first-child) { text-align: right; }
+  td {
+    padding: 8px 14px; font-size: 12px;
+    border-bottom: 1px solid rgba(42,51,71,.5);
+    color: var(--text);
+  }
+  td:not(:first-child) { text-align: right; font-family: 'DM Mono', monospace; }
+  tr:last-child td { border-bottom: none; }
+  tr.total-row td { font-weight: 700; color: var(--accent); background: rgba(59,124,244,.07); }
+  .pct-bar {
+    display: inline-block; height: 4px; border-radius: 2px;
+    background: var(--accent); vertical-align: middle; margin-left: 6px;
+    opacity: .7;
+  }
+
+  /* ── CHARTS ── */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+  .chart-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; position: relative;
+  }
+  .chart-title {
+    font-size: 12px; font-weight: 600; color: var(--text);
+    margin-bottom: 16px; letter-spacing: .3px;
+  }
+  .chart-canvas { width: 100% !important; height: 240px !important; }
+
+  /* ── CASH FLOW TABLE ── */
+  .cf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+  .cf-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .cf-header {
+    padding: 12px 16px; background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px; font-weight: 600; letter-spacing: .8px;
+    text-transform: uppercase; color: var(--accent2);
+  }
+  .cf-table th { background: var(--surface); font-size: 10px; }
+  .cf-table .indent { padding-left: 28px; color: var(--text-muted); font-style: italic; }
+  .cf-table .highlight-row td { font-weight: 700; border-top: 1px solid var(--border); }
+  .positive { color: var(--success) !important; }
+  .negative { color: var(--danger) !important; }
+
+  /* ── INVENTORY TABLE ── */
+  .inv-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden; margin-bottom: 28px;
+  }
+
+  /* ── FX TABLE ── */
+  .fx-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden; margin-bottom: 28px;
+  }
+
+  /* ── RECEPCIONES TABLE ── */
+  .rec-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden; margin-bottom: 28px;
+  }
+
+  /* ── SYMBOL LEGEND ── */
+  .legend {
+    display: inline-flex; align-items: center; gap: 16px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 14px; margin-bottom: 20px;
+    font-size: 11px; color: var(--text-muted);
+  }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend .sym-up { color: var(--success); font-size: 14px; }
+  .legend .sym-down { color: var(--danger); font-size: 14px; }
+
+  /* ── NOTE TEXT ── */
+  .note { font-size: 10px; color: var(--text-dim); padding: 8px 14px; font-style: italic; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1100px) {
+    .table-grid { grid-template-columns: 1fr 1fr; }
+    .chart-grid { grid-template-columns: 1fr; }
+    .cf-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .table-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <img src="data:image/png;base64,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" alt="Ripley">
+    <div>
+      <div class="logo-text">Grupo Ripley</div>
+      <div class="logo-sub">Dashboard Financiero</div>
+    </div>
+  </div>
+
+  <nav>
+    <button class="tab active" onclick="showPage('tdr')">📦 Retail Perú (TDR)</button>
+    <button class="tab" onclick="showPage('mall')">🏬 Mall Aventura</button>
+  </nav>
+
+  <div class="header-right">
+    <div class="date-badge">📅 Posición al 10-Abril-2026</div>
+  </div>
+</header>
+
+<!-- ════════════════════════════════════════
+     PAGE: DASHBOARD TDR
+════════════════════════════════════════ -->
+<div id="page-tdr" class="page active">
+
+  <div class="legend">
+    <span><span class="sym-up">▲</span> Subió</span>
+    <span><span class="sym-down">▼</span> Bajó</span>
+  </div>
+
+  <!-- KPIs -->
+  <div class="section-title">▌ Indicadores Clave</div>
+  <div class="kpi-grid">
+    <div class="kpi green">
+      <div class="kpi-label">Caja Actual</div>
+      <div class="kpi-value">S/ <span>49.93</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">Saldo disponible hoy</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Caja Proyec. 1 Sem.</div>
+      <div class="kpi-value">S/ <span>63.62</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">S/ Miles</div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Caja Cierre Mes</div>
+      <div class="kpi-value">S/ <span>25.78</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub"></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Ventas Acum. Abril</div>
+      <div class="kpi-value">S/ <span>750.08</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">MM de soles</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Ventas Mes Abril</div>
+      <div class="kpi-value">S/ <span>184.22</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">MM de soles</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-label">Deuda Total CP</div>
+      <div class="kpi-value">S/ <span>239.70</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">Capital de Trabajo</div>
+      <div class="kpi-arrow down">▼</div>
+    </div>
+  </div>
+
+  <!-- Inversiones / Líneas / Vencimientos -->
+  <div class="section-title">▌ Inversiones, Líneas de Crédito y Vencimientos</div>
+  <div class="table-grid">
+    <!-- Inversiones -->
+    <div class="table-box">
+      <div class="table-box-header">Inversiones Vigentes (S/ MM)</div>
+      <table>
+        <thead><tr><th>Institución</th><th>Monto PEN</th><th>USD</th><th>Tasa %</th></tr></thead>
+        <tbody>
+          <tr><td>Cta. Remun. BIF</td><td>15.75</td><td>0</td><td>3.90%</td></tr>
+          <tr><td>Cta. Remun. Santander</td><td>21.69</td><td>0</td><td>3.58%</td></tr>
+          <tr><td>Cta. Remun. BCI</td><td>37.76</td><td>0</td><td>3.90%</td></tr>
+          <tr class="total-row"><td>TOTAL</td><td>75.19</td><td>0</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Líneas de crédito -->
+    <div class="table-box">
+      <div class="table-box-header">Líneas de Crédito (S/ MM)</div>
+      <table>
+        <thead><tr><th>Banco</th><th>Total</th><th>Usado</th><th>Libre</th><th>%Uso</th></tr></thead>
+        <tbody>
+          <tr><td>BBVA</td><td>24.5</td><td>0</td><td>24.5</td><td>0%</td></tr>
+          <tr><td>BCP</td><td>122.5</td><td>122.5</td><td>0</td><td>28.84%</td></tr>
+          <tr><td>INTERBANK</td><td>63.0</td><td>30</td><td>33</td><td>7.06%</td></tr>
+          <tr><td>SCOTIABANK</td><td>72.1</td><td>33.5</td><td>38.6</td><td>7.89%</td></tr>
+          <tr><td>BANBIF</td><td>27.2</td><td>26.5</td><td>0.7</td><td>6.24%</td></tr>
+          <tr><td>SANTANDER</td><td>10.5</td><td>0</td><td>10.5</td><td>0%</td></tr>
+          <tr><td>BCI</td><td>52.5</td><td>0</td><td>52.5</td><td>0%</td></tr>
+          <tr><td>PICHINCHA</td><td>28.0</td><td>27.2</td><td>0.8</td><td>6.40%</td></tr>
+          <tr><td>CITIBANK</td><td>24.5</td><td>0</td><td>24.5</td><td>0%</td></tr>
+          <tr class="total-row"><td>TOTAL</td><td>424.8</td><td>239.7</td><td>185.1</td><td>56.43%</td></tr>
+        </tbody>
+      </table>
+      <div class="note">* No incluye el mediano plazo de IBK de 60 MM de soles.</div>
+    </div>
+
+    <!-- Vencimientos bancarios -->
+    <div class="table-box">
+      <div class="table-box-header">Vencimientos Bancarios</div>
+      <table>
+        <thead><tr><th>Entidad</th><th>Vencimiento</th><th>Mon.</th><th>Monto (MM)</th><th>Tasa %</th></tr></thead>
+        <tbody>
+          <tr><td>IBK</td><td>10-abr-26</td><td>PEN</td><td>30.0</td><td>4.44%</td></tr>
+          <tr><td>BANBIF</td><td>15-abr-26</td><td>PEN</td><td>26.5</td><td>4.35%</td></tr>
+          <tr><td>SCOTIABANK</td><td>24-abr-26</td><td>PEN</td><td>33.5</td><td>4.44%</td></tr>
+          <tr><td>BCP</td><td>18-may-26</td><td>PEN</td><td>122.5</td><td>4.43%</td></tr>
+          <tr><td>PICHINCHA</td><td>23-sep-26</td><td>PEN</td><td>27.2</td><td>4.50%</td></tr>
+          <tr><td>IBK (med. plazo)</td><td>26-feb-27</td><td>PEN</td><td>60.0</td><td>4.67%</td></tr>
+          <tr class="total-row"><td>TOTAL</td><td></td><td></td><td>299.7</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="section-title">▌ Evolución Mensual — Ingresos, Caja y Deuda</div>
+  <div class="chart-grid">
+    <div class="chart-box">
+      <div class="chart-title">Venta Mensual (S/ MM)</div>
+      <canvas id="chartTDRVentas" class="chart-canvas"></canvas>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">Caja Final vs Deuda Total (S/ MM)</div>
+      <canvas id="chartTDRCaja" class="chart-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Recepciones -->
+  <div class="section-title">▌ Recepciones y Ventas Reales vs Presupuesto 2026</div>
+  <div class="rec-box">
+    <div class="chart-box" style="border:none; border-radius:0; background:transparent;">
+      <canvas id="chartTDRRecepciones" class="chart-canvas"></canvas>
+    </div>
+    <table class="cf-table">
+      <thead><tr><th>Mes</th><th>Recep. Ppto (S/K)</th><th>Recep. Real (S/K)</th><th>Diferencia</th><th>Venta Ppto (S/K)</th><th>Venta Real (S/K)</th><th>Var. Venta</th></tr></thead>
+      <tbody>
+        <tr><td>Enero</td><td>166,170</td><td>150,986</td><td class="negative">-15,184</td><td>191,556</td><td>222,355</td><td class="positive">+30,799</td></tr>
+        <tr><td>Febrero</td><td>130,234</td><td>135,045</td><td class="positive">+4,811</td><td>149,705</td><td>167,940</td><td class="positive">+18,235</td></tr>
+        <tr><td>Marzo</td><td>163,156</td><td>163,247</td><td class="positive">+91</td><td>157,354</td><td>169,993</td><td class="positive">+12,640</td></tr>
+        <tr><td>Abril–Dic.</td><td colspan="6" style="color:var(--text-muted); font-style:italic;">Proyecciones presupuestadas</td></tr>
+        <tr class="total-row"><td>TOTAL (ene-mar)</td><td>459,560</td><td>449,278</td><td class="negative">-10,282</td><td>498,615</td><td>560,288</td><td class="positive">+61,674</td></tr>
+      </tbody>
+    </table>
+    <div class="note">* Recepciones: costo de mercadería ingresada al almacén (curva comercial sin consignación). Abril-Dic 2026 son proyecciones presupuestadas.</div>
+  </div>
+
+  <!-- Inventario & Liquidez -->
+  <div class="section-title">▌ Inventario y Liquidez — Semanal W14-2026 (S/ Miles)</div>
+  <div class="inv-box">
+    <table>
+      <thead>
+        <tr>
+          <th>Concepto</th><th>Tipo</th>
+          <th>Ppto. Semanal</th><th>Real Semanal</th><th>Variación</th>
+          <th>Ppto. Acum.</th><th>Real Acum.</th><th>Var. Acum.</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Stock Inicial</td><td>Total</td><td>563,884</td><td>504,868</td><td class="negative">-59,016</td><td>7,176,818</td><td>6,662,149</td><td class="negative">-514,668</td></tr>
+        <tr><td></td><td style="color:var(--text-muted)">Nacional</td><td>379,678</td><td>349,934</td><td class="negative">-29,744</td><td>4,993,715</td><td>4,717,295</td><td class="negative">-276,420</td></tr>
+        <tr><td></td><td style="color:var(--text-muted)">Import.</td><td>184,206</td><td>154,934</td><td class="negative">-29,271</td><td>2,183,103</td><td>1,944,854</td><td class="negative">-238,248</td></tr>
+        <tr><td>Recepciones</td><td>Total</td><td>45,270</td><td>31,665</td><td class="negative">-13,605</td><td>504,829</td><td>480,943</td><td class="negative">-23,886</td></tr>
+        <tr><td>Venta (costo)</td><td>Total</td><td class="negative">-26,261</td><td class="negative">-30,506</td><td class="negative">-4,245</td><td class="negative">-424,295</td><td class="negative">-453,662</td><td class="negative">-29,367</td></tr>
+        <tr><td>Venta (PVP)</td><td>Total</td><td>35,732</td><td>40,804</td><td class="positive">+5,071</td><td>534,347</td><td>601,092</td><td class="positive">+66,745</td></tr>
+        <tr class="total-row"><td>Stock Final</td><td>Total</td><td>618,624</td><td>546,830</td><td class="negative">-71,794</td><td>7,791,698</td><td>7,290,522</td><td class="negative">-501,176</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Posición ME -->
+  <div class="section-title">▌ Posición Moneda Extranjera (USD)</div>
+  <div class="fx-box">
+    <table>
+      <thead><tr><th>Concepto Activo</th><th>USD Activos</th><th>Concepto Pasivo</th><th>USD Pasivos</th></tr></thead>
+      <tbody>
+        <tr><td>Efectivo e inversiones</td><td>1,182,850</td><td>Proveedores Internacionales</td><td class="negative">-32,329,484</td></tr>
+        <tr><td>Otros (notas de crédito)</td><td>349,041</td><td>Otras deudas</td><td class="negative">-10,836,866</td></tr>
+        <tr><td>Cuentas por cobrar (Relacionada)</td><td>75,000,000</td><td>Derivados de cobertura</td><td class="negative">-75,000,000</td></tr>
+        <tr><td>Derivados de cobertura</td><td>41,648,000</td><td></td><td></td></tr>
+        <tr class="total-row"><td>Total Seguros y Activos</td><td>118,179,891</td><td>Total Pasivos</td><td class="negative">-118,166,350</td></tr>
+        <tr><td colspan="2"></td><td style="font-weight:600">Descalce neto</td><td class="positive">+13,542</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Flujo Mensual -->
+  <div class="section-title">▌ Reporte de Flujo</div>
+  <div class="cf-grid">
+    <div class="cf-box">
+      <div class="cf-header">Flujo Acumulado — Enero a Abril 2026 (S/ MM)</div>
+      <table class="cf-table">
+        <thead><tr><th>Concepto</th><th>Real</th><th>Ppto.</th><th>Variación</th></tr></thead>
+        <tbody>
+          <tr><td>Ingresos por ventas</td><td>750.08</td><td>692.73</td><td class="positive">+57.34</td></tr>
+          <tr><td>Egresos</td><td class="negative">-894.34</td><td class="negative">-866.50</td><td class="negative">-27.84</td></tr>
+          <tr><td class="indent">Proveedores</td><td class="negative">-624.90</td><td class="negative">-653.11</td><td class="positive">+28.21</td></tr>
+          <tr><td class="indent">RRHH</td><td class="negative">-61.67</td><td class="negative">-84.92</td><td class="positive">+23.25</td></tr>
+          <tr><td class="indent">GAV</td><td class="negative">-126.45</td><td class="negative">-82.19</td><td class="negative">-44.26</td></tr>
+          <tr><td class="indent">Impuestos</td><td class="negative">-78.90</td><td class="negative">-43.87</td><td class="negative">-35.03</td></tr>
+          <tr><td class="indent">Capex</td><td class="negative">-2.41</td><td class="negative">-2.41</td><td>0</td></tr>
+          <tr class="highlight-row"><td>Flujo Oper. post CAPEX</td><td class="negative">-144.26</td><td class="negative">-173.77</td><td class="positive">+29.51</td></tr>
+          <tr><td>Flujo no operacional</td><td class="negative">-172.00</td><td>0.77</td><td class="negative">-172.77</td></tr>
+          <tr class="highlight-row"><td>Variación de caja</td><td class="negative">-316.26</td><td class="negative">-173.00</td><td class="negative">-143.26</td></tr>
+          <tr><td>Caja inicial</td><td>342.03</td><td>342.03</td><td>0</td></tr>
+          <tr class="highlight-row"><td>Caja final</td><td>25.78</td><td>169.04</td><td class="negative">-143.26</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cf-box">
+      <div class="cf-header">Flujo Mes de Abril 2026 (S/ MM)</div>
+      <table class="cf-table">
+        <thead><tr><th>Concepto</th><th>Real</th><th>Ppto.</th><th>Variación</th></tr></thead>
+        <tbody>
+          <tr><td>Ingresos por ventas</td><td>184.22</td><td>186.12</td><td class="negative">-1.91</td></tr>
+          <tr><td>Egresos</td><td class="negative">-210.28</td><td class="negative">-230.28</td><td class="positive">+20.00</td></tr>
+          <tr><td class="indent">Proveedores</td><td class="negative">-162.31</td><td class="negative">-174.19</td><td class="positive">+11.89</td></tr>
+          <tr><td class="indent">RRHH</td><td class="negative">-10.75</td><td class="negative">-22.41</td><td class="positive">+11.67</td></tr>
+          <tr><td class="indent">GAV</td><td class="negative">-24.06</td><td class="negative">-21.00</td><td class="negative">-3.05</td></tr>
+          <tr><td class="indent">Impuestos</td><td class="negative">-12.56</td><td class="negative">-12.07</td><td class="negative">-0.50</td></tr>
+          <tr><td class="indent">Capex</td><td class="negative">-0.60</td><td class="negative">-0.60</td><td>0</td></tr>
+          <tr class="highlight-row"><td>Flujo Oper. post CAPEX</td><td class="negative">-26.06</td><td class="negative">-44.16</td><td class="positive">+18.10</td></tr>
+          <tr><td>Flujo no operacional</td><td class="negative">-0.35</td><td>0.15</td><td class="negative">-0.50</td></tr>
+          <tr class="highlight-row"><td>Variación de caja</td><td class="negative">-26.42</td><td class="negative">-44.01</td><td class="positive">+17.59</td></tr>
+          <tr><td>Caja inicial</td><td>52.19</td><td>204.97</td><td class="negative">-152.78</td></tr>
+          <tr class="highlight-row"><td>Caja final</td><td>25.78</td><td>160.96</td><td class="negative">-135.18</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div><!-- /page-tdr -->
+
+
+<!-- ════════════════════════════════════════
+     PAGE: DASHBOARD MALL
+════════════════════════════════════════ -->
+<div id="page-mall" class="page">
+
+  <div class="legend">
+    <span><span class="sym-up">▲</span> Subió</span>
+    <span><span class="sym-down">▼</span> Bajó</span>
+  </div>
+
+  <!-- KPIs -->
+  <div class="section-title">▌ Indicadores Clave</div>
+  <div class="kpi-grid">
+    <div class="kpi green">
+      <div class="kpi-label">Caja Actual</div>
+      <div class="kpi-value">S/ <span>96.95</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">Saldo disponible hoy</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Caja Proyec. 1 Sem.</div>
+      <div class="kpi-value">S/ <span>103.51</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">S/ Miles</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">Caja Cierre Mes</div>
+      <div class="kpi-value">S/ <span>116.17</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">MM de soles</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Ventas Acum. Abril</div>
+      <div class="kpi-value">S/ <span>140.97</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">MM de soles</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Ventas Mes Abril</div>
+      <div class="kpi-value">S/ <span>26.18</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">MM de soles</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Deuda Total CP</div>
+      <div class="kpi-value">S/ <span>0.00</span> <span class="unit">MM</span></div>
+      <div class="kpi-sub">Capital de Trabajo</div>
+      <div class="kpi-arrow down">▼</div>
+    </div>
+  </div>
+
+  <!-- Inversiones / Líneas / Vencimientos -->
+  <div class="section-title">▌ Inversiones, Líneas de Crédito y Vencimientos</div>
+  <div class="table-grid">
+    <!-- Inversiones Mall -->
+    <div class="table-box">
+      <div class="table-box-header">Inversiones Vigentes (S/ MM)</div>
+      <table>
+        <thead><tr><th>Institución</th><th>Monto PEN</th><th>USD</th><th>Tasa %</th><th>Vencimiento</th></tr></thead>
+        <tbody>
+          <tr><td>BCI</td><td>10.0</td><td>—</td><td>3.65%</td><td>14-abr-26</td></tr>
+          <tr><td>BCP</td><td>3.4</td><td>—</td><td>2.35%</td><td>17-abr-26</td></tr>
+          <tr><td>BCP</td><td>0</td><td>0.2</td><td>1.89%</td><td>17-abr-26</td></tr>
+          <tr><td>RIPLEY</td><td>3.1</td><td>—</td><td>3.30%</td><td>17-abr-26</td></tr>
+          <tr><td>BCI</td><td>10.0</td><td>—</td><td>3.65%</td><td>20-abr-26</td></tr>
+          <tr><td>BCP</td><td>0</td><td>0.7</td><td>1.90%</td><td>20-abr-26</td></tr>
+          <tr><td>SCOTIABANK</td><td>6.27</td><td>—</td><td>3.62%</td><td>21-abr-26</td></tr>
+          <tr><td>SCOTIABANK</td><td>5.66</td><td>—</td><td>3.45%</td><td>21-abr-26</td></tr>
+          <tr><td>BCI</td><td>0</td><td>0.5</td><td>2.65%</td><td>21-abr-26</td></tr>
+          <tr><td>SCOTIABANK</td><td>0</td><td>0.15</td><td>2.70%</td><td>21-abr-26</td></tr>
+          <tr><td>BCP</td><td>12.0</td><td>—</td><td>2.40%</td><td>21-abr-26</td></tr>
+          <tr><td>SCOTIABANK</td><td>0</td><td>0.19</td><td>2.70%</td><td>21-abr-26</td></tr>
+          <tr><td>INTERBANK</td><td>0.5</td><td>—</td><td>3.75%</td><td>22-abr-26</td></tr>
+          <tr><td>BCI</td><td>13.4</td><td>—</td><td>3.65%</td><td>29-abr-26</td></tr>
+          <tr><td>RIPLEY</td><td>5.0</td><td>—</td><td>3.70%</td><td>30-abr-26</td></tr>
+          <tr class="total-row"><td>TOTAL</td><td>69.33</td><td>1.74</td><td>3.02%</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Líneas -->
+    <div class="table-box">
+      <div class="table-box-header">Líneas de Crédito (S/ MM)</div>
+      <table>
+        <thead><tr><th>Banco</th><th>Total</th><th>Usado</th><th>Libre</th><th>%Uso</th></tr></thead>
+        <tbody>
+          <tr><td>BCP</td><td>8.5</td><td>0</td><td>8.5</td><td>0%</td></tr>
+          <tr><td>SCOTIABANK</td><td>5.0</td><td>0</td><td>5.0</td><td>0%</td></tr>
+          <tr><td>BANBIF</td><td>10.2</td><td>0</td><td>10.2</td><td>0%</td></tr>
+          <tr><td>BCI</td><td>10.2</td><td>0</td><td>10.2</td><td>0%</td></tr>
+          <tr class="total-row"><td>TOTAL</td><td>33.9</td><td>0</td><td>33.9</td><td>0%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Vencimientos Mall -->
+    <div class="table-box">
+      <div class="table-box-header">Vencimientos Bancarios</div>
+      <table>
+        <thead><tr><th colspan="2">Sin vencimientos de deuda CP</th></tr></thead>
+        <tbody>
+          <tr class="total-row"><td>TOTAL</td><td>0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Charts Mall -->
+  <div class="section-title">▌ Evolución Mensual — Ingresos, Caja y Deuda</div>
+  <div class="chart-grid">
+    <div class="chart-box">
+      <div class="chart-title">Ingresos Mensuales (S/ MM)</div>
+      <canvas id="chartMallVentas" class="chart-canvas"></canvas>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">Caja Final vs Deuda Total (S/ MM)</div>
+      <canvas id="chartMallCaja" class="chart-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Flujo Mall -->
+  <div class="section-title">▌ Reporte de Flujo</div>
+  <div class="cf-grid">
+    <div class="cf-box">
+      <div class="cf-header">Flujo Acumulado — Enero a Abril 2026 (S/ MM)</div>
+      <table class="cf-table">
+        <thead><tr><th>Concepto</th><th>Real</th><th>Ppto.</th><th>Variación</th></tr></thead>
+        <tbody>
+          <tr><td>Ingresos por ventas</td><td>140.97</td><td>89.69</td><td class="positive">+51.28</td></tr>
+          <tr><td>Egresos</td><td class="negative">-115.56</td><td class="negative">-77.05</td><td class="negative">-38.51</td></tr>
+          <tr><td class="indent">Proveedores</td><td>0</td><td class="negative">-8.15</td><td class="positive">+8.15</td></tr>
+          <tr><td class="indent">RRHH</td><td class="negative">-4.83</td><td class="negative">-2.41</td><td class="negative">-2.42</td></tr>
+          <tr><td class="indent">GAV</td><td class="negative">-65.93</td><td class="negative">-5.34</td><td class="negative">-60.59</td></tr>
+          <tr><td class="indent">Impuestos</td><td class="negative">-39.91</td><td class="negative">-34.85</td><td class="negative">-5.06</td></tr>
+          <tr><td class="indent">Capex</td><td class="negative">-4.90</td><td class="negative">-26.31</td><td class="positive">+21.42</td></tr>
+          <tr class="highlight-row"><td>Flujo Oper. post CAPEX</td><td class="positive">25.42</td><td>12.65</td><td class="positive">+12.77</td></tr>
+          <tr><td>Flujo no operacional</td><td class="negative">-8.08</td><td class="negative">-4.78</td><td class="negative">-3.29</td></tr>
+          <tr class="highlight-row"><td>Variación de caja</td><td>17.34</td><td>7.87</td><td class="positive">+9.47</td></tr>
+          <tr><td>Caja inicial</td><td>98.83</td><td>98.83</td><td>0</td></tr>
+          <tr class="highlight-row"><td>Caja final</td><td>116.17</td><td>106.69</td><td class="positive">+9.47</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cf-box">
+      <div class="cf-header">Flujo Mes de Abril 2026 (S/ MM)</div>
+      <table class="cf-table">
+        <thead><tr><th>Concepto</th><th>Real</th><th>Ppto.</th><th>Variación</th></tr></thead>
+        <tbody>
+          <tr><td>Ingresos por ventas</td><td>26.18</td><td>22.42</td><td class="positive">+3.75</td></tr>
+          <tr><td>Egresos</td><td class="negative">-13.46</td><td class="negative">-5.76</td><td class="negative">-7.70</td></tr>
+          <tr><td class="indent">Proveedores</td><td>0</td><td class="negative">-2.04</td><td class="positive">+2.04</td></tr>
+          <tr><td class="indent">RRHH</td><td class="negative">-1.11</td><td class="negative">-0.60</td><td class="negative">-0.51</td></tr>
+          <tr><td class="indent">GAV</td><td class="negative">-11.37</td><td class="negative">-1.33</td><td class="negative">-10.04</td></tr>
+          <tr><td class="indent">Impuestos</td><td class="positive">2.11</td><td>1.30</td><td class="positive">+0.81</td></tr>
+          <tr><td class="indent">Capex</td><td class="negative">-3.08</td><td class="negative">-3.08</td><td>0</td></tr>
+          <tr class="highlight-row"><td>Flujo Oper. post CAPEX</td><td>12.72</td><td>16.66</td><td class="negative">-3.94</td></tr>
+          <tr><td>Flujo no operacional</td><td class="negative">-2.75</td><td>0.09</td><td class="negative">-2.84</td></tr>
+          <tr class="highlight-row"><td>Variación de caja</td><td>9.97</td><td>16.75</td><td class="negative">-6.78</td></tr>
+          <tr><td>Caja inicial</td><td>106.20</td><td>88.98</td><td class="positive">+17.22</td></tr>
+          <tr class="highlight-row"><td>Caja final</td><td>116.17</td><td>105.73</td><td class="positive">+10.43</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div><!-- /page-mall -->
+
+<script>
+// ── NAVIGATION ──
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ── CHART DEFAULTS ──
+Chart.defaults.color = '#7a8aa8';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size = 11;
+
+const MONTHS_2025 = ['ene-25','feb-25','mar-25','abr-25','may-25','jun-25','jul-25','ago-25','sep-25','oct-25','nov-25','dic-25'];
+const MONTHS_2026 = ['ene-26','feb-26','mar-26','abr-26'];
+const ALL_MONTHS_TDR = [...MONTHS_2025, ...MONTHS_2026];
+const ALL_MONTHS_MALL = [...MONTHS_2025, ...MONTHS_2026];
+
+// ── TDR: Venta Mensual ──
+new Chart(document.getElementById('chartTDRVentas'), {
+  type: 'bar',
+  data: {
+    labels: ALL_MONTHS_TDR,
+    datasets: [{
+      label: 'Venta Mensual (S/MM)',
+      data: [161.36,151.25,177.98,179.25,198.19,204.82,217.05,150.82,181.79,151.33,197.07,433.68,181.99,173.11,210.76,184.22],
+      backgroundColor: ctx => {
+        const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 220);
+        g.addColorStop(0, 'rgba(59,124,244,0.85)');
+        g.addColorStop(1, 'rgba(59,124,244,0.25)');
+        return g;
+      },
+      borderRadius: 4, borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' S/ ' + ctx.parsed.y.toFixed(2) + ' MM' }}},
+    scales: {
+      x: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { maxRotation: 45 }},
+      y: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { callback: v => 'S/ ' + v }}
+    }
+  }
+});
+
+// ── TDR: Caja vs Deuda ──
+new Chart(document.getElementById('chartTDRCaja'), {
+  type: 'line',
+  data: {
+    labels: ALL_MONTHS_TDR,
+    datasets: [
+      {
+        label: 'Caja Final',
+        data: [85.54,40.69,44.70,36.07,59.30,93.22,110.41,9.80,50.05,38.25,0,342.03,19.58,20.40,52.19,25.78],
+        borderColor: '#22d3a5', backgroundColor: 'rgba(34,211,165,0.1)',
+        fill: true, tension: 0.4, pointRadius: 3
+      },
+      {
+        label: 'Deuda Total',
+        data: [0,0,0,0,0,0,30,45,120,155,467,0,20,90,299.7,299.7],
+        borderColor: '#f05252', backgroundColor: 'rgba(240,82,82,0.05)',
+        fill: false, tension: 0.4, pointRadius: 3, borderDash: [4,3]
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', labels: { boxWidth: 12, padding: 12 }}},
+    scales: {
+      x: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { maxRotation: 45 }},
+      y: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { callback: v => 'S/ ' + v }}
+    }
+  }
+});
+
+// ── TDR: Recepciones ──
+new Chart(document.getElementById('chartTDRRecepciones'), {
+  type: 'line',
+  data: {
+    labels: ['Enero','Febrero','Marzo'],
+    datasets: [
+      {
+        label: 'Recep. Ppto',
+        data: [166170, 130234, 163156],
+        borderColor: '#3b7cf4', backgroundColor: 'rgba(59,124,244,0.1)',
+        fill: true, tension: 0.3, pointRadius: 5
+      },
+      {
+        label: 'Recep. Real',
+        data: [150986, 135045, 163247],
+        borderColor: '#f7a240', backgroundColor: 'rgba(247,162,64,0.05)',
+        fill: false, tension: 0.3, pointRadius: 5
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', labels: { boxWidth: 12, padding: 12 }}, tooltip: { callbacks: { label: ctx => ' S/ ' + ctx.parsed.y.toLocaleString() + ' K' }}},
+    scales: {
+      x: { grid: { color: 'rgba(42,51,71,0.5)' }},
+      y: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { callback: v => 'S/ ' + (v/1000).toFixed(0) + 'K' }}
+    }
+  }
+});
+
+// ── MALL: Ingresos ──
+new Chart(document.getElementById('chartMallVentas'), {
+  type: 'bar',
+  data: {
+    labels: ALL_MONTHS_MALL,
+    datasets: [{
+      label: 'Ingresos Mensuales (S/MM)',
+      data: [39.21,30.99,23.57,30.89,31.15,31.99,30.48,32.64,28.88,30.15,32.61,48.58,39.87,36.44,38.48,26.18],
+      backgroundColor: ctx => {
+        const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 220);
+        g.addColorStop(0, 'rgba(34,211,165,0.85)');
+        g.addColorStop(1, 'rgba(34,211,165,0.2)');
+        return g;
+      },
+      borderRadius: 4, borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' S/ ' + ctx.parsed.y.toFixed(2) + ' MM' }}},
+    scales: {
+      x: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { maxRotation: 45 }},
+      y: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { callback: v => 'S/ ' + v }}
+    }
+  }
+});
+
+// ── MALL: Caja vs Deuda ──
+new Chart(document.getElementById('chartMallCaja'), {
+  type: 'line',
+  data: {
+    labels: ALL_MONTHS_MALL,
+    datasets: [
+      {
+        label: 'Caja Final',
+        data: [87.95,77.10,84.28,89.37,76.87,81.97,95.90,108.33,115.57,74.21,84.04,98.83,79.50,83.57,106.20,116.17],
+        borderColor: '#22d3a5', backgroundColor: 'rgba(34,211,165,0.1)',
+        fill: true, tension: 0.4, pointRadius: 3
+      },
+      {
+        label: 'Deuda Total',
+        data: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        borderColor: '#f05252', backgroundColor: 'rgba(240,82,82,0.05)',
+        fill: false, tension: 0.4, pointRadius: 3, borderDash: [4,3]
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', labels: { boxWidth: 12, padding: 12 }}},
+    scales: {
+      x: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { maxRotation: 45 }},
+      y: { grid: { color: 'rgba(42,51,71,0.5)' }, ticks: { callback: v => 'S/ ' + v }}
+    }
+  }
+});
+</script>
+</body>
+</html>
